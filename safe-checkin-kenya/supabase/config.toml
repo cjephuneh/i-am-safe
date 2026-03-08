@@ -1,0 +1,14 @@
+# Supabase project config (used when you deploy with Supabase CLI).
+# This makes mpesa-stk callable without a valid JWT (fixes 401).
+
+[functions.mpesa-stk]
+verify_jwt = false
+
+[functions.mpesa-callback]
+verify_jwt = false
+
+[functions.send-missed-checkin-alerts]
+verify_jwt = false
+
+[functions.run-missed-checkin-alerts]
+verify_jwt = false

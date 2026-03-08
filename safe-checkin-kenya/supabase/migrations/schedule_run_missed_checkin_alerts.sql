@@ -1,0 +1,41 @@
+-- Schedule the "missed check-in alerts" runner to run once daily at 9:00 AM UTC.
+-- Run in Supabase Dashboard → SQL Editor.
+--
+-- Prerequisites:
+-- 1. Enable extensions: Database → Extensions → enable "pg_cron" and "pg_net".
+-- 2. Store project URL and anon key in Vault (one-time), then run the cron.schedule below.
+--
+-- Step 1 – Create vault secrets (replace YOUR_PROJECT_REF and YOUR_ANON_KEY with real values):
+--
+--   insert into vault.secrets (name, secret)
+--   values
+--     ('project_url', 'https://YOUR_PROJECT_REF.supabase.co'),
+--     ('anon_key', 'YOUR_ANON_KEY')
+--   on conflict (name) do update set secret = excluded.secret;
+--
+--   Or using the vault API:
+--   select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co', 'project_url');
+--   select vault.create_secret('YOUR_ANON_KEY', 'anon_key');
+--
+-- Step 2 – Schedule daily run at 9:00 AM UTC:
+--
+--   select cron.schedule(
+--     'run-missed-checkin-alerts-daily',
+--     '0 9 * * *',
+--     $$
+--     select net.http_post(
+--       url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/run-missed-checkin-alerts',
+--       headers := jsonb_build_object(
+--         'Content-Type', 'application/json',
+--         'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'anon_key')
+--       ),
+--       body := '{}'::jsonb
+--     ) as request_id;
+--     $$
+--   );
+--
+-- To unschedule: select cron.unschedule('run-missed-checkin-alerts-daily');
+--
+-- Alternative: use an external cron (e.g. cron-job.org, GitHub Actions) to POST to
+--   https://YOUR_PROJECT_REF.supabase.co/functions/v1/run-missed-checkin-alerts
+--   with header: Authorization: Bearer YOUR_ANON_KEY
